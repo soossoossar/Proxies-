@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>استخراج‌گر پروکسی حرفه‌ای | Nexus Proxy</title>
+    
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&family=Vazirmatn:wght@100;300;400;600;800&display=swap" rel="stylesheet">
+    
+    <!-- Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        /* --- 1. Variables & Reset --- */
+        :root {
+            --primary-gradient: linear-gradient(135deg, #6366f1 0%, #a855f7 50%, #ec4899 100%);
+            --secondary-gradient: linear-gradient(135deg, #0ea5e9 0%, #14b8a6 100%);
+            --bg-dark: #0f172a;
+            --bg-light: #f8fafc;
+            --text-dark: #f1f5f9;
+            --text-light: #334155;
+            --glass-dark: rgba(15, 23, 42, 0.65);
+            --glass-light: rgba(255, 255, 255, 0.75);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --shadow-glow: 0 0 20px rgba(99, 102, 241, 0.3);
+            --font-main: 'Vazirmatn', 'Inter', sans-serif;
+            --transition-speed: 0.3s;
+        }
+
+        [data-theme="light"] {
+            --bg-main: var(--bg-light);
+            --text-main: var(--text-light);
+            --glass-bg: var(--glass-light);
+            --glass-border: rgba(255, 255, 255, 0.4);
+            --shadow-glow: 0 10px 30px rgba(0, 0, 0, 0.05);
+        }
+
+        [data-theme="dark"] {
+            --bg-main: var(--bg-dark);
+            --text-main: var(--text-dark);
+            --glass-bg: var(--glass-dark);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; outline: none; -webkit-tap-highlight-color: transparent; }
+        
+        body {
+            font-family: var(--font-main);
+            background-color: var(--bg-main);
+            color: var(--text-main);
+            overflow-x: hidden;
+            min-height: 100vh;
+            transition: background-color 0.5s ease, color 0.5s ease;
+            position: relative;
+        }
+
+        /* --- 2. Dynamic Background & Particles --- */
+        #canvas-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        .ambient-light {
+            position: fixed;
+            width: 600px;
+            height: 600px;
+            background: radial-gradient(circle, rgba(99, 102, 241, 0.15) 0%, rgba(0,0,0,0) 70%);
+            top: -10%;
+            left: -10%;
+            border-radius: 50%;
+            z-index: -1;
+            animation: floatLight 10s infinite alternate ease-in-out;
+        }
+
+        .ambient-light.two {
+            top: auto;
+            bottom: -10%;
+            left: auto;
+            right: -10%;
+            background: radial-gradient(circle, rgba(236, 72, 153, 0.15) 0%, rgba(0,0,0,0) 70%);
+            animation-delay: 2s;
+        }
+
+        @keyframes floatLight {
+            0% { transform: translate(0, 0); }
+            100% { transform: translate(50px, 50px); }
+        }
+
+        /* --- 3. Layout & Glassmorphism --- */
+        .app-container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 2rem;
+            position: relative;
+            z-index: 1;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+            padding: 1.5rem;
+            background: var(--glass-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--glass-border);
+            border-radius: 24px;
+            box-shadow: var(--shadow-glow);
+            animation: slideDown 0.8s cubic-bezier(0.2, 0.8, 0.2, 1);
+        }
+
+        .logo-area h1 {
+            font-size: 1.8rem;
+            font-weight: 800;
+            background: var(--primary-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 0.2rem;
+        }
+
+        .stats-area {
+            display: flex;
+            gap: 1.5rem;
+            font-size: 0.9rem;
+            color: rgba(255,255,255,0.7);
+        }
+
+        [data-theme="light"] .stats-area { color: #64748b; }
+
+        .stat-item span {
+            display: block;
+            font-weight: 700;
+            font-size: 1.1rem;
+            color: var(--text-main);
+        }
+
+        /* --- 4. Controls & Interactions --- */
+        .controls-bar {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+
+        .glass-input-group {
+            position: relative;
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: 16px;
+            padding: 0.5rem 1rem;
+            display: flex;
+            align-items: center;
+            backdrop-filter: blur(12px);
+            transition: transform 0.3s, box-shadow 0.3s;
+        }
+
+        .glass-input-group:focus-within {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(0,0,0,0.1);
+            border-color: rgba(99, 102, 241, 0.4);
+        }
+
+        .glass-input-group i { color: #a855f7; margin-left: 0.5rem; }
+
+        input, select {
+            width: 100%;
+            background: transparent;
+            border: none;
+            color: var(--text-main);
+            font-family: var(--font-main);
+            padding: 0.5rem;
+            font-size: 1rem;
+        }
+
+        option { background: #1e293b; color: #fff; }
+
+        .btn {
+            background: var(--primary-gradient);
+            color: white;
+            border: none;
+            padding: 0.8rem 1.5rem;
+            border-radius: 16px;
+            font-family: var(--font-main);
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            box-shadow: 0 4px 15px rgba(99, 102, 241, 0.4);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn::before {
+            content: '';
+            position: absolute;
+            top: 0; left: -100%;
+            width: 100%; height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
+            transition: 0.5s;
+        }
+
+        .btn:hover::before { left: 100%; }
+        .btn:hover { transform: translateY(-3px) scale(1.02); box-shadow: 0 8px 25px rgba(99, 102, 241, 0.6); }
+        .btn:active { transform: translateY(1px); }
+
+        .btn-secondary {
+            background: rgba(255,255,255,0.1);
+            color: var(--text-main);
+            border: 1px solid var(--glass-border);
+            box-shadow: none;
+        }
+        .btn-secondary:hover { background: rgba(255,255,255,0.2); box-shadow: none; }
+
+        .theme-toggle {
+            cursor: pointer;
+            font-size: 1.2rem;
+            padding: 0.5rem;
+            border-radius: 50%;
+            transition: transform 0.5s;
+        }
+        .theme-toggle:hover { transform: rotate(180deg); }
+
+        /* --- 5. Proxy Grid & Cards --- */
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+            gap: 1.5rem;
+            perspective: 1000px;
+        }
+
+        .proxy-card {
+            background: var(--glass-bg);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border);
+            border-radius: 20px;
+            padding: 1.5rem;
+            position: relative;
+            transition: all 0.4s ease;
+            transform-style: preserve-3d;
+            opacity: 0; /* For animation */
+            overflow: hidden;
+        }
+
+        /* Card Hover Effects */
+        .proxy-card:hover {
+            transform: translateY(-10px) rotateX(2deg) rotateY(2deg);
+            box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+            border-color: rgba(99, 102, 241, 0.3);
+            z-index: 10;
+        }
+        
+        .proxy-card::after {
+            content: '';
+            position: absolute;
+            top: -50%; left: -50%;
+            width: 200%; height: 200%;
+            background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 60%);
+            opacity: 0;
+            transition: opacity 0.3s;
+            pointer-events: none;
+        }
+        .proxy-card:hover::after { opacity: 1; }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+            transform: translateZ(20px);
+        }
+
+        .badge {
+            padding: 0.3rem 0.8rem;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .badge-socks { background: rgba(20, 184, 166, 0.2); color: #2dd4bf; border: 1px solid rgba(20, 184, 166, 0.3); }
+        .badge-http { background: rgba(99, 102, 241, 0.2); color: #818cf8; border: 1px solid rgba(99, 102, 241, 0.3); }
+        .badge-https { background: rgba(236, 72, 153, 0.2); color: #f472b6; border: 1px solid rgba(236, 72, 153, 0.3); }
+
+        .pin-btn {
+            background: transparent;
+            border: none;
+            color: rgba(255,255,255,0.4);
+            cursor: pointer;
+            transition: 0.3s;
+        }
+        .pin-btn.active { color: #fbbf24; transform: scale(1.1); }
+        .pin-btn:hover { color: #fbbf24; transform: scale(1.2); }
+
+        .card-body { transform: translateZ(10px); }
+        
+        .proxy-link {
+            font-family: 'Inter', monospace;
+            font-size: 0.9rem;
+            color: var(--text-main);
+            word-break: break-all;
+            display: block;
+            margin-bottom: 1rem;
+            line-height: 1.6;
+            padding: 0.5rem;
+            border-radius: 8px;
+            background: rgba(0,0,0,0.1);
+            border: 1px solid transparent;
+            transition: 0.3s;
+        }
+        
+        .proxy-link:hover {
+            background: rgba(99, 102, 241, 0.1);
+            border-color: rgba(99, 102, 241, 0.3);
+            color: #818cf8;
+        }
+
+        .card-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.8rem;
+            opacity: 0.7;
+            margin-top: 1rem;
+            transform: translateZ(20px);
+        }
+
+        .copy-btn {
+            background: transparent;
+            border: 1px solid var(--glass-border);
+            color: var(--text-main);
+            padding: 0.4rem 0.8rem;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: 0.3s;
+            font-size: 0.8rem;
+            display: flex;
+            align-items: center;
+            gap: 0.3rem;
+        }
+
+        .copy-btn:hover { background: var(--primary-gradient); color: white; border-color: transparent; }
+
+        /* --- 6. Animations --- */
+        @keyframes slideDown { from { opacity: 0; transform: translateY(-30px); } to { opacity: 1; transform: translateY(0); } }
+        
+        @keyframes fadeInScale {
+            from { opacity: 0; transform: scale(0.9); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        @keyframes slideInRight {
+            from { opacity: 0; transform: translateX(50px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        @keyframes gentleDrop {
+            0% { opacity: 0; transform: translateY(-50px); }
+            70% { transform: translateY(10px); }
+            100% { opacity: 1; transform: translateY(0); }
+        }
+
+        .anim-drop { animation: gentleDrop 0.6s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards; }
+        .anim-fade { animation: fadeInScale 0.5s ease-out forwards; }
+        .anim-slide { animation: slideInRight 0.5s ease-out forwards; }
+
+        /* --- 7. Loaders & Utilities --- */
+        .skeleton {
+            height: 140px;
+            border-radius: 20px;
+            background: linear-gradient(90deg, rgba(255,255,255,0.05) 25%, rgba(255,255,255,0.1) 50%, rgba(255,255,255,0.05) 75%);
+            background-size: 200% 100%;
+            animation: shimmer 1.5s infinite;
+        }
+
+        @keyframes shimmer {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+
+        .toast-container {
+            position: fixed;
+            bottom: 2rem;
+            left: 2rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            z-index: 1000;
+        }
+
+        .toast {
+            background: rgba(15, 23, 42, 0.9);
+            backdrop-filter: blur(10px);
+            color: white;
+            padding: 1rem 1.5rem;
+            border-radius: 12px;
+            border-right: 4px solid #10b981;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            display: flex;
+            align-items: center;
+            gap: 0.8rem;
+            transform: translateX(-100%);
+            animation: toastIn 0.4s forwards;
+        }
+
+        .toast.error { border-right-color: #ef4444; }
+
+        @keyframes toastIn { to { transform: translateX(0); } }
+        @keyframes toastOut { to { transform: translateX(-120%); opacity: 0; } }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            header { flex-direction: column; gap: 1rem; text-align: center; }
+            .controls-bar { grid-template-columns: 1fr; }
+            .toast-container { left: 1rem; right: 1rem; bottom: 1rem; }
+            .toast { width: 100%; }
+        }
+    </style>
+</head>
+<body data-theme="dark">
+
+    <canvas id="canvas-bg"></canvas>
+    <div class="ambient-light"></div>
+    <div class="ambient-light two"></div>
+
+    <div class="app-container">
+        <!-- Header -->
+        <header>
+            <div class="logo-area">
+                <h1><i class="fa-solid fa-bolt"></i> Nexus Proxy</h1>
+                <p style="opacity: 0.7; font-size: 0.9rem;">استخراج هوشمند پروکسی از تلگرام</p>
+            </div>
+            
+            <div class="stats-area">
+                <div class="stat-item">
+                    <span id="total-count">0</span>
+                    پروکسی یافت شده
+                </div>
+                <div class="stat-item">
+                    <span id="last-update">-</span>
+                    آخرین بروزرسانی
+                </div>
+                <div class="theme-toggle" id="theme-btn">
+                    <i class="fa-solid fa-moon"></i>
+                </div>
+            </div>
+        </header>
+
+        <!-- Controls -->
+        <div class="controls-bar">
+            <div class="glass-input-group">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input type="text" id="search-input" placeholder="جستجو در پروکسی‌ها...">
+            </div>
+            
+            <div class="glass-input-group">
+                <i class="fa-solid fa-filter"></i>
+                <select id="filter-select">
+                    <option value="all">همه پروتکل‌ها</option>
+                    <option value="http">HTTP</option>
+                    <option value="https">HTTPS</option>
+                    <option value="socks">SOCKS</option>
+                </select>
+            </div>
+
+            <button class="btn" id="refresh-btn">
+                <i class="fa-solid fa-rotate-right" id="refresh-icon"></i>
+                بروزرسانی
+            </button>
+            <button class="btn btn-secondary" id="export-btn">
+                <i class="fa-solid fa-download"></i>
+                خروجی
+            </button>
+        </div>
+
+        <!-- Main Grid -->
+        <main class="grid-container" id="proxy-grid">
+            <!-- Cards will be injected here -->
+            <!-- Skeletons (Initial State) -->
+            <div class="skeleton"></div>
+            <div class="skeleton"></div>
+            <div class="skeleton"></div>
+            <div class="skeleton"></div>
+        </main>
+    </div>
+
+    <div class="toast-container" id="toast-container"></div>
+
+    <script>
+        /**
+         * Nexus Proxy Engine
+         * Handles fetching, parsing, filtering, and UI rendering.
+         */
+
+        const CONFIG = {
+            channels: [
+                'ProxyHagh',
+                'mtpproxyirani',
+                'darkproxy',
+                'iMTProto',
+                'Chrome_Proxy'
+            ],
+            corsProxy: 'https://api.allorigins.win/get?url=',
+            storageKey: 'nexus_proxies_cache'
+        };
+
+        const STATE = {
+            proxies: [],
+            filteredProxies: [],
+            isLoading: false
+        };
+
+        // DOM Elements
+        const grid = document.getElementById('proxy-grid');
+        const refreshBtn = document.getElementById('refresh-btn');
+        const refreshIcon = document.getElementById('refresh-icon');
+        const searchInput = document.getElementById('search-input');
+        const filterSelect = document.getElementById('filter-select');
+        const totalCountEl = document.getElementById('total-count');
+        const lastUpdateEl = document.getElementById('last-update');
+        const themeBtn = document.getElementById('theme-btn');
+
+        // --- 1. Initialization & Event Listeners ---
+        
+        document.addEventListener('DOMContentLoaded', async () => {
+            initParticles();
+            loadFromCache();
+            await fetchAllProxies();
+        });
+
+        refreshBtn.addEventListener('click', fetchAllProxies);
+        searchInput.addEventListener('input', debounce(handleSearch, 300));
+        filterSelect.addEventListener('change', handleFilter);
+        
+        themeBtn.addEventListener('click', () => {
+            const body = document.body;
+            const icon = themeBtn.querySelector('i');
+            if (body.getAttribute('data-theme') === 'dark') {
+                body.setAttribute('data-theme', 'light');
+                icon.className = 'fa-solid fa-sun';
+            } else {
+                body.setAttribute('data-theme', 'dark');
+                icon.className = 'fa-solid fa-moon';
+            }
+            updateParticlesColor();
+        });
+
+        // --- 2. Core Logic: Fetching ---
+
+        async function fetchAllProxies() {
+            if (STATE.isLoading) return;
+            setLoading(true);
+
+            try {
+                const promises = CONFIG.channels.map(channel => fetchChannel(channel));
+                const results = await Promise.all(promises);
+                
+                let newProxies = [];
+                results.forEach(res => {
+                    if (res && res.length) newProxies = [...newProxies, ...res];
+                });
+
+                // Remove duplicates based on URL
+                const uniqueProxies = Array.from(new Map(newProxies.map(item => [item.url, item])).values());
+                
+                STATE.proxies = uniqueProxies;
+                STATE.filteredProxies = uniqueProxies;
+                
+                saveToCache(uniqueProxies);
+                updateStats();
+                renderGrid(STATE.filteredProxies);
+                showToast(`${uniqueProxies.length} پروکسی با موفقیت استخراج شد.`, 'success');
+
+            } catch (error) {
+                console.error('Fetch Error:', error);
+                showToast('خطا در دریافت اطلاعات. لطفاً اینترنت را بررسی کنید.', 'error');
+                // Fallback to mock data if fails completely (for demo purposes in restricted environments)
+                if(STATE.proxies.length === 0) renderMockData();
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        async function fetchChannel(channelName) {
+            const url = `https://t.me/s/${channelName}`;
+            const target = CONFIG.corsProxy + encodeURIComponent(url);
+            
+            try {
+                const response = await fetch(target);
+                if (!response.ok) throw new Error('Network response was not ok');
+                
+                const data = await response.json(); // allorigins returns JSON with .contents
+                const htmlContent = data.contents;
+                
+                return parseHtmlForProxies(htmlContent, channelName);
+            } catch (e) {
+                console.warn(`Failed to fetch ${channelName}:`, e);
+                return [];
+            }
+        }
+
+        // --- 3. Parsing Logic ---
+
+        function parseHtmlForProxies(html, source) {
+            const parser = new DOMParser();
+            const doc = parser.parseFromString(html, 'text/html');
+            const textContent = doc.body ? doc.body.innerText : '';
+            
+            // Regex to catch HTTP, HTTPS, SOCKS4, SOCKS5 proxies
+            // Matches protocol://ip:port or protocol://user:pass@ip:port
+            const proxyRegex = /(https?:\/\/(?:[a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}(?::\d+)?(?:\/[^\s]*)?|socks[45]:\/\/(?:[^\s<>"]+))/gi;
+            
+            const matches = textContent.match(proxyRegex);
+            
+            if (!matches) return [];
+
+            const foundProxies = matches.map(url => {
+                let type = 'unknown';
+                if (url.startsWith('http:')) type = 'http';
+                else if (url.startsWith('https:')) type = 'https';
+                else if (url.toLowerCase().startsWith('socks4')) type = 'socks';
+                else if (url.toLowerCase().startsWith('socks5')) type = 'socks';
+
+                return {
+                    url: url,
+                    type: type,
+                    source: source,
+                    date: new Date().toLocaleDateString('fa-IR'),
+                    id: Math.random().toString(36).substr(2, 9)
+                };
+            });
+
+            return foundProxies;
+        }
+
+        // --- 4. Rendering & UI ---
+
+        function renderGrid(proxies) {
+            grid.innerHTML = '';
+            
+            if (proxies.length === 0) {
+                grid.innerHTML = `
+                    <div style="grid-column: 1/-1; text-align: center; padding: 3rem; opacity: 0.6;">
+                        <i class="fa-solid fa-ghost" style="font-size: 3rem; margin-bottom: 1rem;"></i>
+                        <p>هیچ پروکسی یافت نشد.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            proxies.forEach((proxy, index) => {
+                const card = createCard(proxy);
+                // Add staggered animation delay
+                card.style.animationDelay = `${index * 0.05}s`;
+                grid.appendChild(card);
+                
+                // 3D Tilt Effect Logic
+                card.addEventListener('mousemove', handleTilt);
+                card.addEventListener('mouseleave', resetTilt);
+            });
+        }
+
+        function createCard(proxy) {
+            const div = document.createElement('div');
+            div.className = 'proxy-card anim-drop';
+            
+            // Determine badge class
+            const badgeClass = proxy.type === 'http' ? 'badge-http' : (proxy.type === 'https' ? 'badge-https' : 'badge-socks');
+
+            div.innerHTML = `
+                <div class="card-header">
+                    <span class="badge ${badgeClass}">${proxy.type.toUpperCase()}</span>
+                    <button class="pin-btn" onclick="togglePin(this)" title="پین کردن">
+                        <i class="fa-solid fa-thumbtack"></i>
+                    </button>
+                </div>
+                <div class="card-body">
+                    <a href="#" class="proxy-link" title="${proxy.url}">${truncateString(proxy.url, 45)}</a>
+                </div>
+                <div class="card-footer">
+                    <span><i class="fa-brands fa-telegram"></i> ${proxy.source}</span>
+                    <button class="copy-btn" onclick="copyToClipboard('${proxy.url}', this)">
+                        <i class="fa-regular fa-copy"></i> کپی
+                    </button>
+                </div>
+            `;
+            return div;
+        }
+
+        // --- 5. Interactivity ---
+
+        function handleSearch(e) {
+            const term = e.target.value.toLowerCase();
+            STATE.filteredProxies = STATE.proxies.filter(p => p.url.toLowerCase().includes(term) || p.source.toLowerCase().includes(term));
+            applyFiltersAndRender();
+        }
+
+        function handleFilter() {
+            applyFiltersAndRender();
+        }
+
+        function applyFiltersAndRender() {
+            const type = filterSelect.value;
+            let result = STATE.filteredProxies;
+
+            if (type !== 'all') {
+                result = result.filter(p => p.type === type);
+            }
+            
+            // Note: In a real app with heavy pagination, we'd update the data array.
+            // Here we just re-render the filtered subset.
+            // To keep animations smooth, we might diff the DOM, but for simplicity:
+            grid.innerHTML = '';
+            result.forEach((proxy, index) => {
+                const card = createCard(proxy);
+                card.style.animationDelay = `${index * 0.05}s`;
+                grid.appendChild(card);
+                card.addEventListener('mousemove', handleTilt);
+                card.addEventListener('mouseleave', resetTilt);
+            });
+            totalCountEl.innerText = result.length;
+        }
+
+        window.copyToClipboard = async (text, btn) => {
+            try {
+                await navigator.clipboard.writeText(text);
+                const originalHtml = btn.innerHTML;
+                btn.innerHTML = `<i class="fa-solid fa-check"></i> کپی شد`;
+                btn.style.background = '#10b981';
+                btn.style.color = 'white';
+                btn.style.borderColor = '#10b981';
+                
+                setTimeout(() => {
+                    btn.innerHTML = originalHtml;
+                    btn.style.background = '';
+                    btn.style.color = '';
+                    btn.style.borderColor = '';
+                }, 2000);
+            } catch (err) {
+                showToast('کپی کردن با خطا مواجه شد', 'error');
+            }
+        };
+
+        window.togglePin = function(btn) {
+            btn.classList.toggle('active');
+            const icon = btn.querySelector('i');
+            if (btn.classList.contains('active')) {
+                // In a real app, move item to top of list or localstorage favorites
+                showToast('به لیست علاقه‌مندی‌ها اضافه شد', 'success');
+            }
+        };
+
+        // --- 6. 3D Tilt Effect ---
+        function handleTilt(e) {
+            const card = e.currentTarget;
+            const rect = card.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            
+            const centerX = rect.width / 2;
+            const centerY = rect.height / 2;
+            
+            const rotateX = ((y - centerY) / centerY) * -5; // Max 5 deg rotation
+            const rotateY = ((x - centerX) / centerX) * 5;
+
+            card.style.transform = `perspective(1000px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale(1.02)`;
+        }
+
+        function resetTilt(e) {
+            e.currentTarget.style.transform = 'perspective(1000px) rotateX(0) rotateY(0) scale(1)';
+        }
+
+        // --- 7. Utilities ---
+
+        function setLoading(loading) {
+            STATE.isLoading = loading;
+            if (loading) {
+                refreshIcon.style.animation = 'spin 1s linear infinite';
+                refreshBtn.disabled = true;
+                refreshBtn.style.opacity = '0.7';
+                
+                // Show Skeletons
+                grid.innerHTML = '';
+                for(let i=0; i<4; i++) grid.innerHTML += '<div class="skeleton"></div>';
+            } else {
+                refreshIcon.style.animation = 'none';
+                refreshBtn.disabled = false;
+                refreshBtn.style.opacity = '1';
+            }
+        }
+
+        function updateStats() {
+            totalCountEl.innerText = STATE.proxies.length;
+            lastUpdateEl.innerText = new Date().toLocaleTimeString('fa-IR');
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            const icon = type === 'success' ? 'fa-circle-check' : 'fa-circle-exclamation';
+            toast.innerHTML = `<i class="fa-solid ${icon}"></i> <span>${message}</span>`;
+            
+            container.appendChild(toast);
+            
+            // Remove after 3s
+            setTimeout(() => {
+                toast.style.animation = 'toastOut 0.4s forwards';
+                toast.addEventListener('animationend', () => toast.remove());
+            }, 3000);
+        }
+
+        function debounce(func, wait) {
+            let timeout;
+            return function(...args) {
+                clearTimeout(timeout);
+                timeout = setTimeout(() => func.apply(this, args), wait);
+            };
+        }
+
+        function truncateString(str, num) {
+            if (str.length <= num) return str;
+            return str.slice(0, num) + '...';
+        }
+
+        function saveToCache(data) {
+            const cache = {
+                data: data,
+                timestamp: Date.now()
+            };
+            localStorage.setItem(CONFIG.storageKey, JSON.stringify(cache));
+        }
+
+        function loadFromCache() {
+            const cached = localStorage.getItem(CONFIG.storageKey);
+            if (cached) {
+                const { data, timestamp } = JSON.parse(cached);
+                // Cache valid for 1 hour
+                if (Date.now() - timestamp < 3600000) {
+                    STATE.proxies = data;
+                    STATE.filteredProxies = data;
+                    updateStats();
+                    renderGrid(data);
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        function renderMockData() {
+            // Used only if real fetch fails, so the user sees something
+            const mocks = [
+                {url: 'https://192.168.1.1:8080', type: 'https', source: 'Mock', date: 'today', id: '1'},
+                {url: 'socks5://user:pass@proxy.com:1080', type: 'socks', source: 'Mock', date: 'today', id: '2'},
+                {url: 'http://123.45.67.89:3128', type: 'http', source: 'Mock', date: 'today', id: '3'}
+            ];
+            STATE.proxies = mocks;
+            STATE.filteredProxies = mocks;
+            renderGrid(mocks);
+        }
+
+        // --- 8. Particle Background (Canvas) ---
+        function initParticles() {
+            const canvas = document.getElementById('canvas-bg');
+            const ctx = canvas.getContext('2d');
+            let particles = [];
+            
+            function resize() {
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+            }
+            window.addEventListener('resize', resize);
+            resize();
+
+            class Particle {
+                constructor() {
+                    this.x = Math.random() * canvas.width;
+                    this.y = Math.random() * canvas.height;
+                    this.size = Math.random() * 2 + 0.1;
+                    this.speedX = Math.random() * 0.5 - 0.25;
+                    this.speedY = Math.random() * 0.5 - 0.25;
+                    this.color = `rgba(${Math.random() > 0.5 ? '99, 102, 241' : '236, 72, 153'}, ${Math.random() * 0.5})`;
+                }
+                update() {
+                    this.x += this.speedX;
+                    this.y += this.speedY;
+                    if (this.size > 0.2) this.size -= 0.001; // twinkle
+                    if (this.size <= 0.2) this.size = Math.random() * 2 + 0.1;
+
+                    if (this.x > canvas.width) this.x = 0;
+                    if (this.x < 0) this.x = canvas.width;
+                    if (this.y > canvas.height) this.y = 0;
+                    if (this.y < 0) this.y = canvas.height;
+                }
+                draw() {
+                    ctx.fillStyle = this.color;
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+
+            for (let i = 0; i < 60; i++) particles.push(new Particle());
+
+            function animate() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                for (let i = 0; i < particles.length; i++) {
+                    particles[i].update();
+                    particles[i].draw();
+                }
+                requestAnimationFrame(animate);
+            }
+            animate();
+        }
+
+        function updateParticlesColor() {
+            // Simplified: just re-init would work, but for now CSS handles main theme colors
+            // Canvas particles are fixed neon colors for contrast
+        }
+
+        // Add keyframe for spin manually to CSS via JS or just ensure it's there
+        const styleSheet = document.createElement("style");
+        styleSheet.innerText = `
+            @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        `;
+        document.head.appendChild(styleSheet);
+
+    </script>
+</body>
+</html>
